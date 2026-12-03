@@ -16,16 +16,15 @@
   </Folder>
   <Folder Name="/infra/platform/modules/">
     <File Path="infra/platform/modules/README.md" />
-    <File Path="infra/platform/modules/management-group-subscription-assignment.bicep" />
     <File Path="infra/platform/modules/management-group.bicep" />
   </Folder>
   <Folder Name="/infra/platform/params/">
-    <File Path="infra/platform/params/dev.json" />
-    <File Path="infra/platform/params/prod.json" />
+    <File Path="infra/platform/params/shared.json" />
   </Folder>
   <Folder Name="/infra/workloads/" />
   <Folder Name="/infra/workloads/order-api/">
     <File Path="infra/workloads/order-api/README.md" />
+    <File Path="infra/workloads/order-api/job.bicep" />
     <File Path="infra/workloads/order-api/main.bicep" />
     <File Path="infra/workloads/order-api/main.json" />
   </Folder>
@@ -35,6 +34,11 @@
     <File Path="infra/workloads/order-api/modules/app-service-plan.bicep" />
     <File Path="infra/workloads/order-api/modules/app-service.bicep" />
     <File Path="infra/workloads/order-api/modules/log-analytics.bicep" />
+    <File Path="infra/workloads/order-api/modules/container-registry.bicep" />
+    <File Path="infra/workloads/order-api/modules/key-vault-access.bicep" />
+    <File Path="infra/workloads/order-api/modules/network.bicep" />
+    <File Path="infra/workloads/order-api/modules/private-link.bicep" />
+    <File Path="infra/workloads/order-api/modules/runtime-identity.bicep" />
     <File Path="infra/workloads/order-api/modules/rg.bicep" />
     <File Path="infra/workloads/order-api/modules/sql-database.bicep" />
     <File Path="infra/workloads/order-api/modules/sql-server.bicep" />

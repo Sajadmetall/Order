@@ -1,35 +1,56 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
+    [Parameter(Mandatory)]
     [ValidateSet('dev', 'prod')]
     [string]$Environment,
-
-    [Parameter(Mandatory = $true)]
-    [string]$ManagementGroupId,
-
-    [Parameter(Mandatory = $true)]
+    [Parameter(Mandatory)]
     [string]$SubscriptionId,
-
+    [Parameter(Mandatory)]
+    [string]$KeyVaultName,
+    [Parameter(Mandatory)]
+    [string]$KeyVaultResourceGroup,
+    [Parameter(Mandatory)]
+    [string]$RabbitMqHost,
+    [ValidateRange(1, 65535)]
+    [int]$RabbitMqPort = 5671,
+    [string]$RabbitMqVirtualHost = '/',
     [string]$Location = 'westeurope',
-    [switch]$SkipPlatform,
+    [string]$ContainerImageTag,
+    [switch]$DeployPlatform,
+    [string]$PlatformParametersFile,
     [switch]$SkipWhatIf
 )
 
 $ErrorActionPreference = 'Stop'
 $scriptPath = Join-Path $PSScriptRoot 'bootstrap.ps1'
 
-if (-not $SkipPlatform) {
-    if (-not $SkipWhatIf) {
-        & $scriptPath -Target platform -Environment $Environment -Action validate -ManagementGroupId $ManagementGroupId
-        & $scriptPath -Target platform -Environment $Environment -Action what-if -ManagementGroupId $ManagementGroupId
+if ($DeployPlatform) {
+    $platform = @{
+        Target = 'platform'
+        Location = $Location
+        PlatformParametersFile = $PlatformParametersFile
     }
-
-    & $scriptPath -Target platform -Environment $Environment -Action deploy -ManagementGroupId $ManagementGroupId
+    if (-not $SkipWhatIf) {
+        & $scriptPath @platform -Action validate
+        & $scriptPath @platform -Action what-if
+    }
+    & $scriptPath @platform -Action deploy
 }
 
+$workload = @{
+    Target = 'order-api'
+    Environment = $Environment
+    SubscriptionId = $SubscriptionId
+    Location = $Location
+    KeyVaultName = $KeyVaultName
+    KeyVaultResourceGroup = $KeyVaultResourceGroup
+    RabbitMqHost = $RabbitMqHost
+    RabbitMqPort = $RabbitMqPort
+    RabbitMqVirtualHost = $RabbitMqVirtualHost
+    ContainerImageTag = $ContainerImageTag
+}
 if (-not $SkipWhatIf) {
-    & $scriptPath -Target order-api -Environment $Environment -Action validate -SubscriptionId $SubscriptionId -Location $Location
-    & $scriptPath -Target order-api -Environment $Environment -Action what-if -SubscriptionId $SubscriptionId -Location $Location
+    & $scriptPath @workload -Action validate
+    & $scriptPath @workload -Action what-if
 }
-
-& $scriptPath -Target order-api -Environment $Environment -Action deploy -SubscriptionId $SubscriptionId -Location $Location
+& $scriptPath @workload -Action deploy

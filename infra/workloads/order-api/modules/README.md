@@ -1,11 +1,3 @@
-# Workload Modules
+# Order API workload modules
 
-Reusable workload modules live here and each module owns a single Azure resource type.
-
-- `rg.bicep` creates the resource group at subscription scope.
-- `app-service-plan.bicep` provisions the shared compute plan for the API.
-- `app-service.bicep` deploys the .NET API host in Azure App Service.
-- `sql-server.bicep` and `sql-database.bicep` provision the relational data tier.
-- `log-analytics.bicep` and `app-insights.bicep` add observability resources.
-
-Each module accepts parameters, returns outputs, and is safe to compose from higher-level workload entrypoints.
+The workload assembles a Linux App Service plan, container app, private Azure SQL database, VNet and private endpoints, authenticated container registry, managed identities, and monitoring. The Key Vault module grants the app identity secret-level access to runtime settings. The separate job identity can pull deployment images from the registry.

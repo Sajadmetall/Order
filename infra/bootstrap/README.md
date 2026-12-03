@@ -1,8 +1,14 @@
 # Bootstrap
 
-This folder contains PowerShell entrypoints for validating, previewing, and deploying the Bicep templates with the Azure CLI.
+Run the scripts with PowerShell 7 and Azure CLI, signed in to the intended tenant.
 
-- `bootstrap.ps1` runs `validate`, `what-if`, or `deploy` against either the platform or workload stack.
-- `bootstrap-and-deploy.ps1` provides a simple end-to-end flow for promoting an environment by deploying platform first and workload second.
+- `bootstrap.ps1` runs `validate`, `what-if`, or `deploy`. The platform runs at tenant scope and uses `../platform/params/shared.json` by default. The workload runs at subscription scope with the selected environment's settings.
+- `bootstrap-and-deploy.ps1` validates, previews, and applies the workload. Add `-DeployPlatform` only when explicitly deploying tenant governance. Use the same subscription for both environments.
 
-These scripts are designed to plug into Azure DevOps or GitHub Actions pipeline steps and avoid storing secrets in source control.
+Preview tenant governance without changing the existing subscription parent.
+
+```powershell
+./infra/bootstrap/bootstrap.ps1 -Target platform -Action what-if -Location westeurope
+```
+
+See the [workload runbook](../workloads/order-api/README.md) for the initial environment setup and the application release workflow.

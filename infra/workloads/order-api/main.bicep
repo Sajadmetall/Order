@@ -34,13 +34,29 @@ param sqlDatabase object
 @description('Controls whether monitoring resources are deployed.')
 param enableMonitoring bool = true
 
-@secure()
-@description('SQL administrator login. Pass from pipeline or deployment secret store, not from source control.')
-param sqlAdminLogin string
+@description('Address range for this environment. Choose a /24 that does not overlap connected networks.')
+param vnetAddressPrefix string
 
-@secure()
-@description('SQL administrator password. Pass from pipeline or deployment secret store, not from source control.')
-param sqlAdminPassword string
+@description('Existing environment-specific RBAC Key Vault with template deployment access enabled.')
+param keyVaultName string
+param keyVaultResourceGroup string
+
+@minLength(1)
+param rabbitMqHost string
+@minValue(1)
+@maxValue(65535)
+param rabbitMqPort int = 5671
+param rabbitMqVirtualHost string = '/'
+
+@description('Current release tag on infrastructure updates. Bootstrap may use an unpublished tag until the first release.')
+param containerImageTag string = 'bootstrap'
+
+var runtimeSecretNames = ['sql-app-connection', 'rabbitmq-username', 'rabbitmq-password']
+
+resource vault 'Microsoft.KeyVault/vaults@2023-07-01' existing = {
+  name: keyVaultName
+  scope: az.resourceGroup(keyVaultResourceGroup)
+}
 
 module resourceGroupModule './modules/rg.bicep' = {
   name: 'rg-${uniqueString(resourceGroup.name)}'
@@ -102,10 +118,9 @@ module sqlServerModule './modules/sql-server.bicep' = {
   params: {
     name: sqlServer.name
     location: location
-    administratorLogin: sqlAdminLogin
-    administratorPassword: sqlAdminPassword
+    administratorLogin: vault.getSecret('sql-admin-login')
+    administratorPassword: vault.getSecret('sql-admin-password')
     minimumTlsVersion: sqlServer.minimumTlsVersion ?? '1.2'
-    publicNetworkAccess: sqlServer.publicNetworkAccess ?? 'Disabled'
     tags: tags
   }
   dependsOn: [
@@ -130,6 +145,76 @@ module sqlDatabaseModule './modules/sql-database.bicep' = {
   ]
 }
 
+module network './modules/network.bicep' = {
+  name: 'network-${environment}'
+  scope: workloadRg
+  params: {
+    name: 'vnet-${appName}-${environment}'
+    location: location
+    addressPrefix: vnetAddressPrefix
+    tags: tags
+  }
+  dependsOn: [resourceGroupModule]
+}
+
+module sqlPrivateLink './modules/private-link.bicep' = {
+  name: 'sql-private-link-${environment}'
+  scope: workloadRg
+  params: {
+    name: 'pe-${sqlServer.name}'
+    location: location
+    subnetId: network.outputs.privateEndpointSubnetId
+    vnetId: network.outputs.vnetId
+    targetId: sqlServerModule.outputs.sqlServerId
+    groupId: 'sqlServer'
+    privateDnsZoneName: 'privatelink${az.environment().suffixes.sqlServerHostname}'
+    tags: tags
+  }
+}
+
+module identity './modules/runtime-identity.bicep' = {
+  name: 'runtime-identity-${environment}'
+  scope: workloadRg
+  params: {
+    name: 'id-${appName}-${environment}'
+    location: location
+    tags: tags
+  }
+  dependsOn: [resourceGroupModule]
+}
+
+module jobsIdentity './modules/runtime-identity.bicep' = {
+  name: 'jobs-identity-${environment}'
+  scope: workloadRg
+  params: {
+    name: 'id-${appName}-${environment}-jobs'
+    location: location
+    tags: tags
+  }
+  dependsOn: [resourceGroupModule]
+}
+
+module registry './modules/container-registry.bicep' = {
+  name: 'registry-${environment}'
+  scope: workloadRg
+  params: {
+    name: 'acrcommerce${uniqueString(subscription().id, workloadRg.name)}'
+    location: location
+    pullPrincipalIds: [identity.outputs.principalId, jobsIdentity.outputs.principalId]
+    tags: tags
+  }
+}
+
+module runtimeSecrets './modules/key-vault-access.bicep' = {
+  name: 'runtime-vault-access-${environment}'
+  scope: az.resourceGroup(keyVaultResourceGroup)
+  params: {
+    vaultName: vault.name
+    runtimePrincipalId: identity.outputs.principalId
+    secretNames: runtimeSecretNames
+  }
+}
+
 module appServiceModule './modules/app-service.bicep' = {
   name: 'app-${uniqueString(appService.name)}'
   scope: workloadRg
@@ -137,16 +222,49 @@ module appServiceModule './modules/app-service.bicep' = {
     name: appService.name
     location: location
     serverFarmResourceId: appServicePlanModule.outputs.appServicePlanId
-    runtimeStack: appService.runtimeStack ?? 'DOTNETCORE|8.0'
+    integrationSubnetId: network.outputs.appSubnetId
+    identityResourceId: identity.outputs.id
+    identityClientId: identity.outputs.clientId
+    registryLoginServer: registry.outputs.loginServer
+    containerImageTag: containerImageTag
     httpsOnly: appService.httpsOnly ?? true
     alwaysOn: appService.alwaysOn ?? true
-    appSettings: union(appService.appSettings ?? {}, enableMonitoring ? {
+    appSettings: union({
+      ConnectionStrings__DefaultConnection: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=${runtimeSecretNames[0]})'
+      RabbitMq__Host: rabbitMqHost
+      RabbitMq__Port: string(rabbitMqPort)
+      RabbitMq__VirtualHost: rabbitMqVirtualHost
+      RabbitMq__UseTls: 'true'
+      RabbitMq__Username: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=${runtimeSecretNames[1]})'
+      RabbitMq__Password: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=${runtimeSecretNames[2]})'
+    }, enableMonitoring ? {
       APPLICATIONINSIGHTS_CONNECTION_STRING: appInsightsModule!.outputs.connectionString
     } : {})
+    tags: tags
+  }
+  dependsOn: [runtimeSecrets, sqlPrivateLink, sqlDatabaseModule]
+}
+
+module appPrivateLink './modules/private-link.bicep' = {
+  name: 'app-private-link-${environment}'
+  scope: workloadRg
+  params: {
+    name: 'pe-${appService.name}'
+    location: location
+    subnetId: network.outputs.privateEndpointSubnetId
+    vnetId: network.outputs.vnetId
+    targetId: appServiceModule.outputs.appServiceId
+    groupId: 'sites'
+    privateDnsZoneName: 'privatelink.azurewebsites.net'
     tags: tags
   }
 }
 
 output resourceGroupName string = workloadRg.name
+output appServiceName string = appService.name
 output appServiceDefaultHostName string = appServiceModule.outputs.defaultHostName
+output registryName string = registry.outputs.registryName
+output jobsSubnetId string = network.outputs.jobsSubnetId
+output jobsIdentityId string = jobsIdentity.outputs.id
 output sqlServerFullyQualifiedDomainName string = sqlServerModule.outputs.fullyQualifiedDomainName
+output sqlDatabaseName string = sqlDatabaseModule.outputs.sqlDatabaseName

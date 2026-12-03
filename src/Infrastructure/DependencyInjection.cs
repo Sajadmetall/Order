@@ -28,6 +28,7 @@ namespace Commerce.Infrastructure
                     options.RabbitUsername = configuration["RabbitMq:Username"] ?? (development ? "guest" : "");
                     options.RabbitPassword = configuration["RabbitMq:Password"] ?? (development ? "guest" : "");
                     options.RabbitVirtualHost = configuration["RabbitMq:VirtualHost"] ?? "/";
+                    options.RabbitUseTls = bool.Parse(configuration["RabbitMq:UseTls"] ?? "false");
                     options.RabbitPort = ushort.TryParse(configuration["RabbitMq:Port"] ?? "5672",
                         NumberStyles.Integer, CultureInfo.InvariantCulture, out var port) ? port : (ushort)0;
                 })
@@ -60,6 +61,9 @@ namespace Commerce.Infrastructure
                         settings.RabbitHost, settings.RabbitPort, settings.RabbitVirtualHost,
                         host =>
                         {
+                            if (settings.RabbitUseTls)
+                                host.UseSsl(_ => { });
+
                             host.Username(settings.RabbitUsername);
                             host.Password(settings.RabbitPassword);
                         });
@@ -79,6 +83,7 @@ namespace Commerce.Infrastructure
             public string RabbitPassword { get; set; } = "";
             public string RabbitVirtualHost { get; set; } = "";
             public ushort RabbitPort { get; set; }
+            public bool RabbitUseTls { get; set; }
         }
     }
 }
