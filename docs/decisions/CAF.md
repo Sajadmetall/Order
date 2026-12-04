@@ -36,6 +36,7 @@ It is intentionally minimal (MVP) and can be refined as the project grows.
 
 ## 4. Subscription & Resource Organization
 - **Subscription model (v0):** Single subscription
+- **Management group organization:** Retain the existing `dev` management group under `landingzones`, changing only its display name from `Development` to `Workloads`. Keep the existing subscription attached to that group. Apply the optional platform deployment only after verifying the existing hierarchy; no subscription move is required.
 - **Separation mechanism:** Resource Groups + naming + tagging
 - **Resource groups (suggested):**
   - `rg-order-dev-weu-platform`

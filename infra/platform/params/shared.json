@@ -3,7 +3,13 @@
   "contentVersion": "1.0.0.0",
   "parameters": {
     "managementGroups": {
-      "value": []
+      "value": [
+        {
+          "name": "dev",
+          "displayName": "Workloads",
+          "parent": "landingzones"
+        }
+      ]
     }
   }
 }
