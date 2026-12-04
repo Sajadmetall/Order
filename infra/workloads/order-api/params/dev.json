@@ -37,19 +37,14 @@
     "appService": {
       "value": {
         "name": "app-order-api-dev-we-001",
-        "runtimeStack": "DOTNETCORE|8.0",
         "httpsOnly": true,
-        "alwaysOn": false,
-        "appSettings": {
-          "ASPNETCORE_ENVIRONMENT": "Development"
-        }
+        "alwaysOn": false
       }
     },
     "sqlServer": {
       "value": {
         "name": "sql-order-api-dev-we-001",
-        "minimumTlsVersion": "1.2",
-        "publicNetworkAccess": "Disabled"
+        "minimumTlsVersion": "1.2"
       }
     },
     "sqlDatabase": {
@@ -63,21 +58,8 @@
     "enableMonitoring": {
       "value": true
     },
-    "sqlAdminLogin": {
-      "reference": {
-        "keyVault": {
-          "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-shared-dev-we-001/providers/Microsoft.KeyVault/vaults/kv-order-shared-dev-we-001"
-        },
-        "secretName": "sql-admin-login"
-      }
-    },
-    "sqlAdminPassword": {
-      "reference": {
-        "keyVault": {
-          "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-shared-dev-we-001/providers/Microsoft.KeyVault/vaults/kv-order-shared-dev-we-001"
-        },
-        "secretName": "sql-admin-password"
-      }
+    "vnetAddressPrefix": {
+      "value": "10.84.0.0/24"
     }
   }
 }

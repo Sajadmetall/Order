@@ -53,30 +53,7 @@ jobs:
           docker compose up --build --wait --wait-timeout 180
 
       - name: Create and read an order through the API container
-        run: |
-          set -euo pipefail
-          api=http://127.0.0.1:8080
-          curl --fail --silent --show-error --max-time 5 \
-            --retry 30 --retry-all-errors --retry-delay 2 --retry-max-time 75 \
-            "$api/swagger/v1/swagger.json" --output /dev/null
-
-          response="$(mktemp)"
-          trap 'rm -f "$response"' EXIT
-          status="$(curl --fail-with-body --silent --show-error --max-time 20 \
-            --output "$response" --write-out '%{http_code}' \
-            --json '{"customerName":"Container Smoke","items":[{"productName":"Notebook","quantity":2,"unitPriceAmount":6.50,"unitPriceCurrency":"EUR"}]}' \
-            "$api/api/Order")"
-          test "$status" = 201
-          order_id="$(jq -er 'strings | select(test("^[0-9a-fA-F-]{36}$"))' "$response")"
-
-          curl --fail --silent --show-error --max-time 20 "$api/api/Order/$order_id" |
-            jq -e --arg id "$order_id" '
-              .id == $id and
-              .customerName == "Container Smoke" and
-              .currency == "EUR" and
-              .totalAmount == 13 and
-              (.items | length == 1 and .[0].productName == "Notebook" and .[0].quantity == 2)
-            ' > /dev/null
+        run: bash .github/scripts/smoke-order.sh http://127.0.0.1:8080 "Container Smoke"
 
       - name: Show container logs on failure
         if: ${{ failure() }}
@@ -93,27 +70,25 @@ jobs:
           fi
 
   bicep-validate:
-     runs-on: ubuntu-latest
-     steps:
+    runs-on: ubuntu-latest
+    steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check if any Bicep files exist
-        id: bicepcheck
-        run: |
-          if find . -name "*.bicep" | grep -q .; then
-            echo "has_bicep=true" >> $GITHUB_OUTPUT
-          else
-            echo "has_bicep=false" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Setup Azure CLI
-        if: ${{ steps.bicepcheck.outputs.has_bicep == 'true' }}
+      - name: Compile the Azure deployment entry points
         uses: azure/CLI@v2
         with:
           inlineScript: |
-            az version
-            az bicep install
-            az bicep version
-            find . -name "*.bicep" -print -exec az bicep build --file {} \;
+            set -eu
+            az bicep install --version v0.41.2
+            az bicep build --file infra/platform/main.bicep
+            az bicep build --file infra/workloads/order-api/main.bicep
+            az bicep build --file infra/workloads/order-api/job.bicep --stdout > /dev/null
 
+      - name: Check that the generated ARM templates are current
+        run: git diff --exit-code -- infra/platform/main.json infra/workloads/order-api/main.json
+
+      - name: Parse deployment and smoke scripts
+        run: |
+          bash -n .github/scripts/deploy-azure.sh
+          bash -n .github/scripts/smoke-order.sh

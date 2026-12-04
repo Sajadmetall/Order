@@ -17,13 +17,6 @@ param administratorPassword string
 @description('Minimum TLS version.')
 param minimumTlsVersion string = '1.2'
 
-@description('Public network access setting.')
-@allowed([
-  'Enabled'
-  'Disabled'
-])
-param publicNetworkAccess string = 'Disabled'
-
 @description('Tags to apply to the SQL Server.')
 param tags object = {}
 
@@ -34,7 +27,7 @@ resource sqlServer 'Microsoft.Sql/servers@2023-08-01-preview' = {
     administratorLogin: administratorLogin
     administratorLoginPassword: administratorPassword
     minimalTlsVersion: minimumTlsVersion
-    publicNetworkAccess: publicNetworkAccess
+    publicNetworkAccess: 'Disabled'
   }
   tags: tags
 }

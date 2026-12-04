@@ -1,6 +1,9 @@
 **
 !src/
 !src/**
+!.github/
+!.github/scripts/
+!.github/scripts/smoke-order.sh
 **/bin/
 **/obj/
 **/.env

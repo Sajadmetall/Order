@@ -37,19 +37,14 @@
     "appService": {
       "value": {
         "name": "app-order-api-prod-we-001",
-        "runtimeStack": "DOTNETCORE|8.0",
         "httpsOnly": true,
-        "alwaysOn": true,
-        "appSettings": {
-          "ASPNETCORE_ENVIRONMENT": "Production"
-        }
+        "alwaysOn": true
       }
     },
     "sqlServer": {
       "value": {
         "name": "sql-order-api-prod-we-001",
-        "minimumTlsVersion": "1.2",
-        "publicNetworkAccess": "Disabled"
+        "minimumTlsVersion": "1.2"
       }
     },
     "sqlDatabase": {
@@ -57,27 +52,14 @@
         "name": "sqldb-order-api-prod-we-001",
         "skuName": "S0",
         "maxSizeBytes": 268435456000,
-        "zoneRedundant": true
+        "zoneRedundant": false
       }
     },
     "enableMonitoring": {
       "value": true
     },
-    "sqlAdminLogin": {
-      "reference": {
-        "keyVault": {
-          "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-shared-prod-we-001/providers/Microsoft.KeyVault/vaults/kv-order-shared-prod-we-001"
-        },
-        "secretName": "sql-admin-login"
-      }
-    },
-    "sqlAdminPassword": {
-      "reference": {
-        "keyVault": {
-          "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-shared-prod-we-001/providers/Microsoft.KeyVault/vaults/kv-order-shared-prod-we-001"
-        },
-        "secretName": "sql-admin-password"
-      }
+    "vnetAddressPrefix": {
+      "value": "10.85.0.0/24"
     }
   }
 }

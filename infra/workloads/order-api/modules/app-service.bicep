@@ -1,52 +1,74 @@
 targetScope = 'resourceGroup'
 
-@description('Web app name.')
 param name string
-
-@description('Azure region for the web app.')
 param location string
-
-@description('Resource ID of the App Service plan.')
 param serverFarmResourceId string
-
-@description('Linux runtime stack, for example DOTNETCORE|8.0.')
-param runtimeStack string = 'DOTNETCORE|8.0'
-
-@description('Whether HTTPS-only is enforced.')
+param integrationSubnetId string
+param identityResourceId string
+param identityClientId string
+param registryLoginServer string
+param containerImageTag string
 param httpsOnly bool = true
-
-@description('Whether Always On is enabled.')
 param alwaysOn bool = true
-
-@description('Application settings for the web app.')
-param appSettings object = {}
-
-@description('Tags to apply to the web app.')
+param appSettings object
 param tags object = {}
 
-var formattedAppSettings = [
-  for key in items(appSettings): {
-    name: key.key
-    value: string(key.value)
-  }
-]
+var configuredSettings = union(appSettings, {
+  DOCKER_REGISTRY_SERVER_URL: 'https://${registryLoginServer}'
+  WEBSITES_PORT: '8080'
+  WEBSITES_ENABLE_APP_SERVICE_STORAGE: 'false'
+  WEBSITE_WARMUP_PATH: '/health/ready'
+  WEBSITE_WARMUP_STATUSES: '200'
+  ASPNETCORE_ENVIRONMENT: 'Production'
+})
 
 resource webApp 'Microsoft.Web/sites@2023-12-01' = {
   name: name
   location: location
-  kind: 'app,linux'
+  kind: 'app,linux,container'
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${identityResourceId}': {}
+    }
+  }
   properties: {
     serverFarmId: serverFarmResourceId
+    virtualNetworkSubnetId: integrationSubnetId
+    keyVaultReferenceIdentity: identityResourceId
+    publicNetworkAccess: 'Disabled'
     httpsOnly: httpsOnly
     siteConfig: {
-      linuxFxVersion: runtimeStack
+      linuxFxVersion: 'DOCKER|${registryLoginServer}/commerce-api:${containerImageTag}'
+      acrUseManagedIdentityCreds: true
+      acrUserManagedIdentityID: identityClientId
+      healthCheckPath: '/health/ready'
       alwaysOn: alwaysOn
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
-      appSettings: formattedAppSettings
+      appSettings: [for setting in items(configuredSettings): {
+        name: setting.key
+        value: string(setting.value)
+      }]
     }
   }
   tags: tags
+}
+
+resource scmPublishing 'Microsoft.Web/sites/basicPublishingCredentialsPolicies@2023-12-01' = {
+  parent: webApp
+  name: 'scm'
+  properties: {
+    allow: false
+  }
+}
+
+resource ftpPublishing 'Microsoft.Web/sites/basicPublishingCredentialsPolicies@2023-12-01' = {
+  parent: webApp
+  name: 'ftp'
+  properties: {
+    allow: false
+  }
 }
 
 output appServiceId string = webApp.id
