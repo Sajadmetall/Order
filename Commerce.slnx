@@ -1,4 +1,15 @@
 <Solution>
+  <Folder Name="/.github/">
+    <File Path=".github/CODEOWNERS" />
+  </Folder>
+  <Folder Name="/.github/scripts/">
+    <File Path=".github/scripts/deploy-azure.sh" />
+    <File Path=".github/scripts/smoke-order.sh" />
+  </Folder>
+  <Folder Name="/.github/workflows/">
+    <File Path=".github/workflows/ci.yml" />
+    <File Path=".github/workflows/deploy-azure.yml" />
+  </Folder>
   <Folder Name="/docs/" />
   <Folder Name="/docs/decisions/">
     <File Path="docs/decisions/CAF.md" />
